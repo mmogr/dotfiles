@@ -1,0 +1,47 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": [
+    "opencode-models-discovery@latest"
+  ],
+  "policies": [
+    { "action": "provider.use", "resource": "*", "effect": "deny" },
+    { "action": "provider.use", "resource": "gglib", "effect": "allow" },
+    { "action": "provider.use", "resource": "gglib-remote", "effect": "allow" }
+  ],
+  "providers": {
+    "gglib": {
+      "name": "gglib (this machine)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:8080/v1",
+        "apiKey": "{env:GGLIB_PROXY_API_KEY}",
+        "modelsDiscovery": {
+          "enabled": true,
+          "modelInfoFormat": "gproxy",
+          "models": {
+            "excludeBy": [
+              { "field": "id", "match": "[Ii]mage|FLUX" }
+            ]
+          }
+        }
+      }
+    },
+    "gglib-remote": {
+      "name": "gglib (remote)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:8180/v1",
+        "apiKey": "{env:GGLIB_REMOTE_API_KEY}",
+        "modelsDiscovery": {
+          "enabled": true,
+          "modelInfoFormat": "gproxy",
+          "models": {
+            "excludeBy": [
+              { "field": "id", "match": "[Ii]mage|FLUX" }
+            ]
+          }
+        }
+      }
+    }
+  }
+}
