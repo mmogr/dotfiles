@@ -39,6 +39,29 @@ jobs:
           for f in fish/.config/fish/config.fish fish/.config/fish/functions/*.fish; do
             fish --no-execute "$f" || { echo "syntax error: $f"; exit 1; }
           done
+      - name: opencode.json parses, and the opencode wrapper hands opencode gglib's keys (bash and fish)
+        run: |
+          python3 -m json.tool opencode/.config/opencode/opencode.json > /dev/null
+          # Stand-ins: gglib prints a key named after what was asked for, and
+          # opencode prints the two keys it was started with, then its arguments.
+          # They go on PATH after the shell config has run, since that reorders
+          # PATH, and the argument is one a real opencode would only answer with
+          # its version.
+          export FAKE="$RUNNER_TEMP/fake-bin"
+          mkdir -p "$FAKE"
+          printf '#!/bin/sh\n[ "$1 $2" = "config reveal" ] && echo "key-for-$3"\n' > "$FAKE/gglib"
+          printf '#!/bin/sh\necho "$GGLIB_PROXY_API_KEY $GGLIB_REMOTE_API_KEY $*"\n' > "$FAKE/opencode"
+          chmod +x "$FAKE/gglib" "$FAKE/opencode"
+          want="key-for-proxy-api-key key-for-remote-pairing.api-key --version"
+          got=$(bash -c '. shell/.config/shell/env.sh; PATH="$FAKE:$PATH"; opencode --version')
+          [ "$got" = "$want" ] || { echo "bash: opencode was started with '$got'"; exit 1; }
+          got=$(fish --no-config -c 'source fish/.config/fish/functions/opencode.fish; set -p PATH $FAKE; opencode --version')
+          [ "$got" = "$want" ] || { echo "fish: opencode was started with '$got'"; exit 1; }
+          # The keys go to opencode alone: the shell that ran it does not keep them.
+          got=$(bash -c '. shell/.config/shell/env.sh; PATH="$FAKE:$PATH"; opencode --version > /dev/null; echo "${GGLIB_PROXY_API_KEY:-unset}"')
+          [ "$got" = unset ] || { echo "bash: the key stayed in the shell"; exit 1; }
+          got=$(fish --no-config -c 'source fish/.config/fish/functions/opencode.fish; set -p PATH $FAKE; opencode --version > /dev/null; set -q GGLIB_PROXY_API_KEY; and echo kept; or echo unset')
+          [ "$got" = unset ] || { echo "fish: the key stayed in the shell"; exit 1; }
       - name: just parses the Justfile and every module
         run: just --list
       - name: Dry-run every recipe (catches broken interpolation in recipe bodies)

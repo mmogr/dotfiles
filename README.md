@@ -28,7 +28,7 @@ Adding a tool that needs installing: also add `modules/<tool>/mod.just` and a `m
 | `shell` | `~/.config/shell/{aliases.sh,env.sh}`, `~/.local/bin/{podman-stack,pgup,myup,dbdown,nbup,nbdown}` |
 | `bash` | `~/.bashrc`, `~/.bash_profile` |
 | `zsh` | `~/.zshrc` |
-| `fish` | `~/.config/fish/config.fish`, `~/.config/fish/functions/` (greeting and window title) |
+| `fish` | `~/.config/fish/config.fish`, `~/.config/fish/functions/` (greeting, window title, and the `opencode` wrapper) |
 | `fastfetch` | `~/.config/fastfetch/config.jsonc` (layout of the fish greeting) |
 | `git` | `~/.gitconfig` (identity lives in untracked `~/.gitconfig-local`) |
 | `direnv` | `~/.config/direnv/direnvrc` |
@@ -37,10 +37,32 @@ Adding a tool that needs installing: also add `modules/<tool>/mod.just` and a `m
 | `dev-db` | `~/.config/dev-db/compose.yml` |
 | `jupyter` | `~/.config/jupyter/{Containerfile,compose.yml,compose.uninotes.yml,environment.yml}` |
 | `claude` | `~/.claude/skills/{design,issue}/SKILL.md` (`/design <number>`: agree a solution for an issue; `/issue <number>`: work an issue by the house contribution rules) |
+| `opencode` | `~/.config/opencode/opencode.json` (gglib's models, from this machine and from a joined one, as the only models opencode offers) |
 | `vscode` (desktop tier; source `vscode/agents/`) | macOS: `~/Library/Application Support/Code/User/prompts/*.agent.md`<br>Linux: `${XDG_CONFIG_HOME:-~/.config}/Code/User/prompts/*.agent.md` |
 
 `~/.bashrc` and `~/.zshrc` are thin: prompt, history, completion. Everything shared (PATH, conda,
 direnv, mise) is in `~/.config/shell/env.sh`. Fish has the same logic in its own syntax.
+
+### opencode and gglib
+
+`opencode.json` lists two gglib providers, and a plugin asks each for its models when opencode starts:
+`gglib` is this machine's proxy (`127.0.0.1:8080`) and `gglib-remote` is a joined machine's
+(`127.0.0.1:8180`, after `gglib remote join --port 8180`). One that is not running, not joined or
+holds no models lists nothing. Image models are left out by name (`Image`, `FLUX`).
+
+Each model runs the way gglib has it set up. Its context size is read from gglib's model list (the
+plugin's `gproxy` format reads the same `context_window` field gglib sends). opencode sends no
+temperature or other sampling value, so gglib's own apply; the one value it does send is a
+32,000-token cap on a reply. gglib reports the size a model is running at only once it is loaded, and
+the model's full size before that: `/models-discovery-refresh` in opencode reads the list again.
+
+No other provider is offered: a `provider.use` policy denies all but these two, so opencode's own
+hosted models stay out of the picker. To use another provider on one machine, allow it there.
+
+Both proxies want a key. gglib holds the keys, so the `opencode` shell function (in `env.sh` for
+bash and zsh, `functions/opencode.fish` for fish) reads them with `gglib config reveal` and passes
+them to opencode alone. opencode's background server reads them once, when it starts: after pairing
+with a machine, run `opencode service restart`.
 
 ## Tracked vs local
 
